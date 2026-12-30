@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="พาสปอร์ตอุทยาน" />
+  <meta name="theme-color" content="#1b4332" />
+  <title>สมุดบันทึกการเดินทางอุทยานแห่งชาติ | Thailand National Park Passport (PWA)</title>
+  <script src="https://tailwindcss.com"></script>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    :root {
+      --forest-dark: #1b4332;
+      --forest-mid: #2d6a4f;
+      --forest-light: #40916c;
+      --paper-cream: #fcf8ef;
+      --paper-dark: #f2ead8;
+      --ink-brown: #3d2c1e;
+      --stamp-red: #b91c1c;
+      --stamp-blue: #1e3a8a;
+    }
+    body {
+      font-family: 'Prompt', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #e9e2d0;
+      background-image: radial-gradient(#d5ccb8 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: var(--ink-brown);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .passport-page {
+      background-color: var(--paper-cream);
+      background-image: linear-gradient(to right, rgba(0,0,0,0.03) 0%, rgba(0,0,0,0) 5%, rgba(0,0,0,0) 95%, rgba(0,0,0,0.04) 100%);
+      box-shadow: 0 10px 25px -5px rgba(45, 35, 20, 0.25), 0 0 0 1px rgba(139, 115, 85, 0.2);
+    }
+    @keyframes stampDrop {
+      0% { transform: scale(2.2) rotate(-18deg); opacity: 0; }
+      60% { transform: scale(0.95) rotate(-10deg); opacity: 0.95; }
+      100% { transform: scale(1) rotate(-12deg); opacity: 0.88; }
+    }
+    .rubber-stamp {
+      border: 4px double var(--stamp-red);
+      color: var(--stamp-red);
+      border-radius: 50%;
+      transform: rotate(-12deg);
+      opacity: 0.88;
+      mix-blend-mode: multiply;
+      box-shadow: inset 0 0 0 2px rgba(185, 28, 28, 0.2);
+      animation: stampDrop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    .rubber-stamp-blue {
+      border-color: var(--stamp-blue);
+      color: var(--stamp-blue);
+      box-shadow: inset 0 0 0 2px rgba(30, 58, 138, 0.2);
+    }
+    .lined-paper {
+      background-image: repeating-linear-gradient(transparent, transparent 31px, #d8ceb8 31px, #d8ceb8 32px);
+      line-height: 32px;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-[#1b4332] text-[#fcf8ef] shadow-lg sticky top-0 z-30 border-b-4 border-[#d4a373]">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-full bg-[#d4a373] text-[#1b4332] flex items-center justify-center shadow-inner border-2 border-[#fcf8ef] shrink-0">
+          <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 2L4.5 14h4.5l-3 6h12l-3-6h4.5L12 2zm0 4.8L15.4 12h-2.6l2.4 4.8H8.8l2.4-4.8H8.6L12 6.8z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg md:text-xl font-bold tracking-wide text-[#faedcd]">พาสปอร์ตอุทยานแห่งชาติ</h1>
+            <span id="offlineBadge" class="hidden text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full font-semibold">โหมดออฟไลน์</span>
+          </div>
+          <p class="text-xs text-[#b7e4c7] tracking-wider uppercase">Thailand National Park Passport • PWA</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="installBtn" onclick="installPWA()" class="hidden px-3 py-1.5 rounded-lg bg-[#d4a373] text-[#1b4332] hover:bg-[#e9c46a] text-xs font-bold shadow transition">
+          📲 ติดตั้งแอป
+        </button>
+        <button onclick="exportData()" title="สำรองข้อมูล" class="px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#40916c] text-xs font-medium flex items-center gap-1 border border-[#74c69d]/40 transition">
+          <span>💾 สำรอง</span>
+        </button>
+        <label title="กู้คืนข้อมูล" class="px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#40916c] text-xs font-medium flex items-center gap-1 border border-[#74c69d]/40 cursor-pointer transition">
+          <span>📂 นำเข้า</span>
+          <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-5 flex-1">
+    <!-- Dashboard -->
+    <section class="passport-page rounded-2xl p-4 md:p-5 mb-6 border-2 border-[#c2b293]">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[#2d6a4f] bg-[#d8f3dc] px-2.5 py-0.5 rounded-full">บันทึกนักเดินทาง</span>
+            <span id="pwaStatusText" class="text-xs text-[#6c584c]">⚡ พร้อมใช้งานออฟไลน์ 100%</span>
+          </div>
+          <h2 class="text-xl font-bold mt-1 text-[#1b4332]">ความคืบหน้าการสะสมตราประทับ</h2>
+          <p class="text-sm text-[#6c584c]">ฐานข้อมูล 36 อุทยานแห่งชาติยอดนิยมครบ 6 ภูมิภาค (เพิ่มข้อมูลต่อได้ไม่จำกัด)</p>
+        </div>
+        
+        <div class="flex items-center gap-4 bg-[#f2ead8] px-4 py-3 rounded-xl border border-[#d5c7ad]">
+          <div class="text-center">
+            <div class="text-2xl md:text-3xl font-bold text-[#1b4332]" id="visitedCount">0</div>
+            <div class="text-xs text-[#6c584c]">ประทับตราแล้ว</div>
+          </div>
+          <div class="h-10 w-px bg-[#d5c7ad]"></div>
+          <div class="text-center">
+            <div class="text-2xl md:text-3xl font-bold text-[#8c6d46]" id="totalCount">0</div>
+            <div class="text-xs text-[#6c584c]">ทั้งหมด</div>
+          </div>
+          <div class="h-10 w-px bg-[#d5c7ad]"></div>
+          <div class="text-center">
+            <div class="text-2xl md:text-3xl font-bold text-[#b91c1c]" id="percentCount">0%</div>
+            <div class="text-xs text-[#6c584c]">สำเร็จ</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="w-full bg-[#e3d8c1] rounded-full h-3 mt-4 overflow-hidden border border-[#cbbba0]">
+        <div id="progressBar" class="bg-gradient-to-r from-[#2d6a4f] to-[#52b788] h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+
+      <div id="regionStats" class="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-4 text-center text-xs"></div>
+    </section>
+
+    <!-- Search & Filter -->
+    <section class="mb-6 space-y-3">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <input type="text" id="searchInput" oninput="renderParks()" placeholder="🔍 ค้นหาชื่ออุทยาน, จังหวัด หรือไฮไลต์ (เช่น น้ำตก, ทะเลหมอก, เกาะ)..." 
+            class="w-full pl-4 pr-10 py-3 rounded-xl bg-[#fcf8ef] border-2 border-[#c2b293] focus:border-[#2d6a4f] focus:outline-none shadow-sm text-sm" />
+          <button onclick="document.getElementById('searchInput').value=''; renderParks();" class="absolute right-3 top-3 text-gray-400 hover:text-gray-600">✕</button>
+        </div>
+
+        <select id="statusFilter" onchange="renderParks()" class="px-4 py-3 rounded-xl bg-[#fcf8ef] border-2 border-[#c2b293] focus:border-[#2d6a4f] focus:outline-none text-sm font-medium">
+          <option value="all">ทั้งหมด (ทุกสถานะ)</option>
+          <option value="visited">✅ ประทับตราแล้ว</option>
+          <option value="unvisited">⬜ ยังไม่เคยไป</option>
+        </select>
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="regionTabs">
+        <button onclick="setRegion('ทั้งหมด')" class="region-btn active px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-[#1b4332] text-white shadow-sm">ทั้งหมด (36)</button>
+        <button onclick="setRegion('เหนือ')" class="region-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-[#fcf8ef] text-[#3d2c1e] border border-[#c2b293]">ภาคเหนือ (6)</button>
+        <button onclick="setRegion('อีสาน')" class="region-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-[#fcf8ef] text-[#3d2c1e] border border-[#c2b293]">ภาคอีสาน (6)</button>
+        <button onclick="setRegion('กลาง')" class="region-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-[#fcf8ef] text-[#3d2c1e] border border-[#c2b293]">ภาคกลาง (6)</button>
+        <button onclick="setRegion('ตะวันออก')" class="region-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-[#fcf8ef] text-[#3d2c1e] border border-[#c2b293]">ภาคตะวันออก (6)</button>
+        <button onclick="setRegion('ตะวันตก')" class="region-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-[#fcf8ef] text-[#3d2c1e] border border-[#c2b293]">ภาคตะวันตก (6)</button>
+        <button onclick="setRegion('ใต้')" class="region-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-[#fcf8ef] text-[#3d2c1e] border border-[#c2b293]">ภาคใต้ (6)</button>
+      </div>
+    </section>
+
+    <!-- Parks Grid -->
+    <section id="parksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></section>
+  </main>
+
+  <!-- Passport Modal -->
+  <div id="passportModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-2 sm:p-4 overflow-y-auto">
+ใช้โค้ดอย่างระมัดระวัง
+
+✕
+ภาค...
+TH-NP-001
+ชื่ออุทยานแห่งชาติ
+
+จังหวัด...
+🌤️ ฤดูแนะนำ: ...
+
+🕒
+
+เวลาเปิด-ปิด:
+06:00 - 18:00 น.
+
+
+
+
+✨
+
+ไฮไลต์:
+...
+
+
+
+⛺
+
+สิ่งอำนวยความสะดวก:
+...
+
+
+
+📞
+โทรติดต่อ
+
+
+📍
+เปิดแผนที่
+
+
+Official Stamp & Memories
+หน้าบันทึกผู้มาเยือน
+
+ยังไม่มีตราประทับของอุทยานแห่งนี้
+💮 ประทับตราเช็กอินที่นี่
+
+กรมอุทยานแห่งชาติฯ
+
+ชื่ออุทยาน
+30 ธ.ค. 2569
+VISITED • THAILAND
+
+🎨 เปลี่ยนสีหมึก
+ลบตรา
+
+
+
+📸 รูปถ่ายความทรงจำของคุณ:
+
+* เลือกรูปภาพ
+ลบรูป
+
+
+เพิ่มรูปถ่ายประทับใจจากทริปนี้ได้ (เก็บในเครื่องอัตโนมัติ)
+
+
+✍️ บันทึกการเดินทาง:
+✓ บันทึกลงสมุดเรียบร้อย
+
+
+
+
+// ภาพวาด SVG สำรองกรณีเปิดดูแบบ Offline 100%
+function getOfflinePostcardSVG() {
+const svg = `
+
+
+
+
+
+
+
+
+
+
+`;
+return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+// ฐานข้อมูลอุทยานแห่งชาติ 36 แห่ง ครอบคลุม 6 ภูมิภาค (ภาคละ 6 แห่ง)
+const parksData = [
+// ==================== ภาคเหนือ (6 แห่ง) ====================
+{
+id: "np-n01", code: "TH-NP-N01", name: "อุทยานแห่งชาติดอยอินทนนท์", province: "เชียงใหม่", region: "เหนือ",
+hours: "05:00 - 18:00 น.", closedNote: "กิ่วแม่ปาน ปิดฟื้นฟู 1 มิ.ย. - 31 ต.ค.", phone: "053-286-729",
+season: "พ.ย. - ก.พ. (อากาศหนาวจัด ทะเลหมอก)",
+highlights: "ยอดดอยอินทนนท์, กิ่วแม่ปาน, พระมหาธาตุนภเมทนีดล, น้ำตกวชิรธาร",
+facilities: "ลานกางเต็นท์ดงสน, บ้านพักอุทยาน, ร้านค้าสวัสดิการ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติดอยอินทนนท์"
+},
+{
+id: "np-n02", code: "TH-NP-N02", name: "อุทยานแห่งชาติห้วยน้ำดัง", province: "เชียงใหม่ / แม่ฮ่องสอน", region: "เหนือ",
+hours: "06:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "082-187-7834",
+season: "พ.ย. - ก.พ. (ทะเลหมอกดอยกิ่วลม)",
+highlights: "จุดชมวิวดอยกิ่วลม, โป่งน้ำร้อนท่าปาย, ดอกนางพญาเสือโคร่ง",
+facilities: "ลานกางเต็นท์เอื้องเงิน, บ้านพัก, ร้านอาหาร",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติห้วยน้ำดัง"
+},
+{
+id: "np-n03", code: "TH-NP-N03", name: "อุทยานแห่งชาติภูชี้ฟ้า", province: "เชียงราย", region: "เหนือ",
+hours: "05:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "084-807-9848",
+season: "พ.ย. - ก.พ. (ชมพระอาทิตย์ขึ้นและทะเลหมอก)",
+highlights: "ยอดภูชี้ฟ้า, ทะเลหมอกฝั่งลาว, ทุ่งดอกเสี้ยวขาว",
+facilities: "จุดบริการนักท่องเที่ยว, ลานจอดรถ (ที่พักเอกชนบริเวณใกล้เคียง)",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติภูชี้ฟ้า"
+},
+{
+id: "np-n04", code: "TH-NP-N04", name: "อุทยานแห่งชาติดอยเสมอดาว (ศรีน่าน)", province: "น่าน", region: "เหนือ",
+hours: "06:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "093-242-2914",
+season: "ต.ค. - ก.พ. (ดูดาวและทะเลหมอกยามเช้า)",
+highlights: "ดอยเสมอดาว, ผาหัวสิงห์, แก่งหลวง",
+facilities: "ลานกางเต็นท์ดอยเสมอดาว, ร้านค้าสวัสดิการ, ห้องน้ำ",
+image: "unsplash.com",
+mapQuery: "ดอยเสมอดาว อุทยานแห่งชาติศรีน่าน"
+},
+{
+id: "np-n05", code: "TH-NP-N05", name: "อุทยานแห่งชาติภูหินร่องกล้า", province: "พิษณุโลก / เลย", region: "เหนือ",
+hours: "06:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "081-596-5977",
+season: "พ.ย. - ก.พ. (อากาศหนาว และภูลมโลช่วง ม.ค.)",
+highlights: "ลานหินปุ่ม, ผาชูธง, ลานหินแตก, โรงเรียนการเมืองการทหาร",
+facilities: "ลานกางเต็นท์, บ้านพัก, ร้านอาหารสวัสดิการ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติภูหินร่องกล้า"
+},
+{
+id: "np-n06", code: "TH-NP-N06", name: "อุทยานแห่งชาติแจ้ซ้อน", province: "ลำปาง", region: "เหนือ",
+hours: "06:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "089-851-3355",
+season: "พ.ย. - ก.พ. (แช่น้ำแร่อุ่นท่ามกลางอากาศเย็น)",
+highlights: "ลานน้ำพุร้อนแจ้ซ้อน (ต้มไข่ได้), ห้องอาบน้ำแร่, น้ำตกแจ้ซ้อน",
+facilities: "ลานกางเต็นท์, บ้านพัก, ห้องอาบน้ำแร่ส่วนตัวและรวม",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติแจ้ซ้อน"
+},
+// ==================== ภาคอีสาน (6 แห่ง) ====================
+{
+id: "np-ne01", code: "TH-NP-NE01", name: "อุทยานแห่งชาติเขาใหญ่", province: "นครราชสีมา / ปราจีนบุรี / นครนายก", region: "อีสาน",
+hours: "06:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "086-092-6529",
+season: "พ.ย. - ก.พ. (อากาศเย็น) / มิ.ย. - ก.ย. (ป่าเขียวชอุ่ม)",
+highlights: "น้ำตกเหวนรก, น้ำตกเหวสุวัต, ผาเดียวดาย, ส่องสัตว์กลางคืน",
+facilities: "ลานกางเต็นท์ลำตะคอง, บ้านพัก, ร้านอาหาร",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติเขาใหญ่"
+},
+{
+id: "np-ne02", code: "TH-NP-NE02", name: "อุทยานแห่งชาติภูกระดึง", province: "เลย", region: "อีสาน",
+hours: "06:00 - 13:00 น. (เวลาขึ้นเขา)", closedNote: "ปิดฟื้นฟู 1 มิ.ย. - 30 ก.ย. ของทุกปี", phone: "042-810-833",
+season: "ต.ค. - ก.พ. (ใบเมเปิ้ลเปลี่ยนสีช่วง ธ.ค.-ม.ค.)",
+highlights: "ผาหล่มสัก, ผานกแอ่น, สระอโนดาต, น้ำตกวังกวาง",
+facilities: "ลานกางเต็นท์วังกวาง, ลูกหาบสัมภาระ, ร้านอาหารบนยอดภู",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติภูกระดึง"
+},
+{
+id: "np-ne03", code: "TH-NP-NE03", name: "อุทยานแห่งชาติภูเรือ", province: "เลย", region: "อีสาน",
+hours: "05:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "042-810-965",
+season: "พ.ย. - ก.พ. (ยอดภูหนาวที่สุดแห่งหนึ่งในไทย)",
+highlights: "ยอดภูเรือ, ผาโหล่นน้อย, น้ำตกห้วยไผ่, สวนหินพาลี",
+facilities: "ลานกางเต็นท์ภูสน, บ้านพัก, รถสองแถวบริการขึ้นยอดภู",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติภูเรือ"
+},
+{
+id: "np-ne04", code: "TH-NP-NE04", name: "อุทยานแห่งชาติผาแต้ม", province: "อุบลราชธานี", region: "อีสาน",
+hours: "05:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "045-252-581",
+season: "ต.ค. - ก.พ. (ชมแสงแรกแห่งสยามและทุ่งดอกไม้ป่า)",
+highlights: "ภาพเขียนสีก่อนประวัติศาสตร์, เสาเฉลียง, น้ำตกสร้อยสวรรค์",
+facilities: "ลานกางเต็นท์, บ้านพัก, ศูนย์บริการนักท่องเที่ยว",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติผาแต้ม"
+},
+{
+id: "np-ne05", code: "TH-NP-NE05", name: "อุทยานแห่งชาติตาดโตน", province: "ชัยภูมิ", region: "อีสาน",
+hours: "08:00 - 17:00 น.", closedNote: "เปิดตลอดปี", phone: "044-853-293",
+season: "ก.ค. - พ.ย. (น้ำตกมีน้ำมาก สวยงาม)",
+highlights: "น้ำตกตาดโตน, ศาลเจ้าพ่อตาดโตน, เส้นทางศึกษาธรรมชาติ",
+facilities: "ลานกางเต็นท์, บ้านพัก, ร้านอาหารสวัสดิการ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติตาดโตน"
+},
+{
+id: "np-ne06", code: "TH-NP-NE06", name: "อุทยานแห่งชาติภูลังกา", province: "บึงกาฬ / นครพนม", region: "อีสาน",
+hours: "06:00 - 18:00 น.", closedNote: "ถ้ำนาคา ปิดฟื้นฟู 1 - 31 พ.ค. ของทุกปี", phone: "042-530-766",
+season: "ต.ค. - เม.ย. (เดินป่าขึ้นถ้ำนาคา)",
+highlights: "ถ้ำนาคา, เจดีย์กองข้าวศรีบุญเนาว์, น้ำตกตาดวิมานทิพย์",
+facilities: "ลานกางเต็นท์, ไกด์อาสาพาขึ้นถ้ำนาคา (ต้องจองคิวผ่านแอป QueQ)",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติภูลังกา บึงกาฬ"
+},
+// ==================== ภาคกลาง (6 แห่ง) ====================
+{
+id: "np-c01", code: "TH-NP-C01", name: "อุทยานแห่งชาติน้ำตกเจ็ดสาวน้อย", province: "สระบุรี / นครราชสีมา", region: "กลาง",
+hours: "08:00 - 17:00 น.", closedNote: "เปิดตลอดปี", phone: "036-346-586",
+season: "พ.ย. - เม.ย. (น้ำใสเล่นน้ำได้ปลอดภัย)",
+highlights: "น้ำตกเจ็ดสาวน้อย 7 ชั้น, สะพานข้ามลำน้ำมวกเหล็ก",
+facilities: "ลานกางเต็นท์, ร้านอาหาร, ห่วงยางให้เช่า, ที่จอดรถกว้างขวาง",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติน้ำตกเจ็ดสาวน้อย"
+},
+{
+id: "np-c02", code: "TH-NP-C02", name: "อุทยานแห่งชาติน้ำตกสามหลั่น", province: "สระบุรี", region: "กลาง",
+hours: "08:00 - 17:00 น.", closedNote: "เปิดตลอดปี", phone: "036-713-829",
+season: "ส.ค. - พ.ย. (ป่าเขียวขจี ใกล้อ่างเก็บน้ำ)",
+highlights: "น้ำตกสามหลั่น, อ่างเก็บน้ำซับปลากั้ง, เส้นทางเดินป่าใกล้กรุง",
+facilities: "ลานกางเต็นท์ริมอ่างเก็บน้ำ, บ้านพัก, ร้านค้า",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติน้ำตกสามหลั่น"
+},
+{
+id: "np-c03", code: "TH-NP-C03", name: "อุทยานแห่งชาติพุเตย", province: "สุพรรณบุรี", region: "กลาง",
+hours: "08:00 - 17:00 น.", closedNote: "เปิดตลอดปี", phone: "035-446-237",
+season: "พ.ย. - ก.พ. (ยอดเขาเทวดาอากาศเย็นและมีทะเลหมอก)",
+highlights: "ยอดเขาเทวดา (สูงสุดในสุพรรณบุรี), ป่าสนสองใบธรรมชาติ, น้ำตกตะเพินคี่",
+facilities: "ลานกางเต็นท์ตะเพินคี่, ลานกางเต็นท์หน่วยฯ ปลั๊กแรด",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติพุเตย"
+},
+{
+id: "np-c04", code: "TH-NP-C04", name: "อุทยานแห่งชาติคลองวังเจ้า", province: "กำแพงเพชร / ตาก", region: "กลาง",
+hours: "08:00 - 17:00 น.", closedNote: "เปิดตลอดปี", phone: "093-790-0935",
+season: "พ.ย. - ก.พ. (อากาศเย็นสบายริมลำธาร)",
+highlights: "น้ำตกเต่าดำ, น้ำตกคลองวังเจ้า, แก่งลานนกยูง",
+facilities: "ลานกางเต็นท์ริมลำธาร, บ้านพัก, ห้องน้ำสะอาด",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติคลองวังเจ้า"
+},
+{
+id: "np-c05", code: "TH-NP-C05", name: "อุทยานแห่งชาติคลองลาน", province: "กำแพงเพชร", region: "กลาง",
+hours: "08:00 - 16:30 น.", closedNote: "เปิดตลอดปี", phone: "088-407-9915",
+season: "ก.ย. - ก.พ. (น้ำตกคลองลานสูงใหญ่สวยงาม)",
+highlights: "น้ำตกคลองลาน (สูง 100 เมตร), น้ำตกคลองน้ำไหล, จุดชมวิวกิ่วงวงช้าง",
+facilities: "ลานกางเต็นท์, บ้านพัก, ร้านอาหารสวัสดิการ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติคลองลาน"
+},
+{
+id: "np-c06", code: "TH-NP-C06", name: "อุทยานแห่งชาติทุ่งแสลงหลวง", province: "พิษณุโลก / เพชรบูรณ์", region: "กลาง",
+hours: "06:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "088-756-4940",
+season: "พ.ย. - ก.พ. (ทุ่งหญ้าสะวันนาและไอหมอกยามเช้า)",
+highlights: "ทุ่งนางพญา, ทุ่งโนนสน, แก่งโสภา (ฝั่งหนองแม่นา)",
+facilities: "ลานกางเต็นท์หนองแม่นา, บ้านพัก, จักรยานให้เช่า",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติทุ่งแสลงหลวง หนองแม่นา"
+},
+// ==================== ภาคตะวันออก (6 แห่ง) ====================
+{
+id: "np-e01", code: "TH-NP-E01", name: "อุทยานแห่งชาติเขาคิชฌกูฏ", province: "จันทบุรี", region: "ตะวันออก",
+hours: "08:00 - 16:30 น. (ช่วงงานประเพณีเปิด 24 ชม.)", closedNote: "ปิดฟื้นฟู 1 ต.ค. - 30 พ.ย.", phone: "039-609-666",
+season: "ม.ค. - มี.ค. (เทศกาลนมัสการรอยพระพุทธบาทพลวง)",
+highlights: "รอยพระพุทธบาทพลวง, หินลูกบาตร, น้ำตกกระทิง",
+facilities: "ลานกางเต็นท์, จุดบริการรถขึ้นเขา, ร้านค้าสวัสดิการ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติเขาคิชฌกูฏ"
+},
+{
+id: "np-e02", code: "TH-NP-E02", name: "อุทยานแห่งชาติเขาแหลมหญ้า-หมู่เกาะเสม็ด", province: "ระยอง", region: "ตะวันออก",
+hours: "08:00 - 18:00 น.", closedNote: "เปิดตลอดปี", phone: "038-653-034",
+season: "พ.ย. - พ.ค. (ฟ้าใส ทะเลสวย)",
+highlights: "สะพานไม้ขาวเขาแหลมหญ้า, จุดชมพระอาทิตย์ตก, เกาะเสม็ด",
+facilities: "ลานกางเต็นท์ริมทะเลเขาแหลมหญ้า, บ้านพัก, ร้านอาหาร",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติเขาแหลมหญ้า"
+},
+{
+id: "np-e03", code: "TH-NP-E03", name: "อุทยานแห่งชาติน้ำตกพลิ้ว", province: "จันทบุรี", region: "ตะวันออก",
+hours: "08:00 - 16:30 น.", closedNote: "เปิดตลอดปี", phone: "039-434-528",
+season: "พ.ย. - เม.ย. (น้ำใส เย็นสบาย ปลาพลวงเยอะมาก)",
+highlights: "น้ำตกพลิ้ว, สถูปพระนางเรือล่ม, อลงกรณ์เจดีย์",
+facilities: "ศูนย์บริการนักท่องเที่ยว, ร้านอาหาร, ที่จอดรถ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติน้ำตกพลิ้ว"
+},
+{
+id: "np-e04", code: "TH-NP-E04", name: "อุทยานแห่งชาติหมู่เกาะช้าง", province: "ตราด", region: "ตะวันออก",
+hours: "08:00 - 17:00 น.", closedNote: "เปิดตลอดปี (บางเกาะปิดช่วงมรสุม)", phone: "039-510-928",
+season: "พ.ย. - เม.ย. (ทะเลสงบ เหมาะดำน้ำหมู่เกาะรัง)",
+highlights: "น้ำตกคลองพลู, หาดทรายขาว, จุดดำน้ำหมู่เกาะรัง",
+facilities: "ลานกางเต็นท์คลองพลู/ธารมะยม, บ้านพัก, เรือนำเที่ยว",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติหมู่เกาะช้าง"
+},
+{
+id: "np-e05", code: "TH-NP-E05", name: "อุทยานแห่งชาติปางสีดา", province: "สระแก้ว / ปราจีนบุรี", region: "ตะวันออก",
+hours: "08:00 - 17:00 น.", closedNote: "เปิดตลอดปี", phone: "081-862-1511",
+season: "พ.ค. - ก.ค. (เทศกาลดูผีเสื้อนับแสนตัว)",
+highlights: "น้ำตกปางสีดา, จุดชมวิว กม.25, ลานดูผีเสื้อ",
+facilities: "ลานกางเต็นท์, บ้านพัก, ศูนย์บริการนักท่องเที่ยว",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติปางสีดา"
+},
+{
+id: "np-e06", code: "TH-NP-E06", name: "อุทยานแห่งชาติเขาชะเมา-เขาวง", province: "ระยอง / จันทบุรี", region: "ตะวันออก",
+hours: "08:00 - 16:30 น.", closedNote: "เปิดตลอดปี", phone: "038-996-202",
+season: "พ.ย. - เม.ย. (น้ำตกใสสะอาด มีปลาพลวงหิน)",
+highlights: "น้ำตกเขาชะเมา 8 ชั้น (วังมัจฉา), ถ้ำเขาวง",
+facilities: "ลานกางเต็นท์, บ้านพัก, ร้านค้าสวัสดิการ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติเขาชะเมา-เขาวง"
+},
+// ==================== ภาคตะวันตก (6 แห่ง) ====================
+{
+id: "np-w01", code: "TH-NP-W01", name: "อุทยานแห่งชาติเอราวัณ", province: "กาญจนบุรี", region: "ตะวันตก",
+hours: "08:00 - 16:30 น.", closedNote: "ขึ้นน้ำตกชั้น 7 ได้ถึง 15:00 น.", phone: "034-574-222",
+season: "ก.ย. - ก.พ. (น้ำใสสีเขียวมรกตสวยงาม)",
+highlights: "น้ำตกเอราวัณ 7 ชั้น, ถ้ำพระธาตุ, เส้นทางศึกษาธรรมชาติ",
+facilities: "ลานกางเต็นท์, บ้านพัก, เช่าชูชีพ, ร้านอาหาร",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติเอราวัณ"
+},
+{
+id: "np-w02", code: "TH-NP-W02", name: "อุทยานแห่งชาติแก่งกระจาน", province: "เพชรบุรี / ประจวบคีรีขันธ์", region: "ตะวันตก",
+hours: "06:00 - 18:00 น.", closedNote: "พะเนินทุ่ง ปิดฟื้นฟู 1 ส.ค. - 31 ต.ค.", phone: "032-772-311",
+season: "พ.ย. - ก.พ. (ทะเลหมอกพะเนินทุ่ง) / เม.ย.-มิ.ย. (ดูผีเสื้อ)",
+highlights: "จุดชมทะเลหมอกเขาพะเนินทุ่ง, แคมป์บ้านกร่าง, สะพานแขวน",
+facilities: "ลานกางเต็นท์, บ้านพักริมอ่างเก็บน้ำ, รถบริการขึ้นพะเนินทุ่ง",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติแก่งกระจาน"
+},
+{
+id: "np-w03", code: "TH-NP-W03", name: "อุทยานแห่งชาติเขาสามร้อยยอด", province: "ประจวบคีรีขันธ์", region: "ตะวันตก",
+hours: "08:00 - 16:30 น.", closedNote: "เปิดตลอดปี", phone: "032-821-568",
+season: "พ.ย. - เม.ย. (แสงส่องลงถ้ำพระยานครช่วง 10:30-11:30 น.)",
+highlights: "ถ้ำพระยานคร (พระที่นั่งคูหาคฤหาสน์), บึงบัวสามร้อยยอด, จุดชมวิวเขาแดง",
+facilities: "ลานกางเต็นท์หาดแหลมศาลา/หาดสามพระยา, บ้านพัก, เรือนำเที่ยว",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติเขาสามร้อยยอด"
+},
+{
+id: "np-w04", code: "TH-NP-W04", name: "อุทยานแห่งชาติทองผาภูมิ", province: "กาญจนบุรี", region: "ตะวันตก",
+hours: "06:00 - 18:00 น.", closedNote: "เขาช้างเผือก เปิดช่วง พ.ย. - ม.ค. (จองล่วงหน้า)", phone: "098-252-0359",
+season: "พ.ย. - ก.พ. (ลานกางเต็นท์เนินกูดดอยวิวเขื่อนวชิราลงกรณ)",
+highlights: "เนินกูดดอย, เนินช้างศึก, น้ำตกจ๊อกกระดิ่น, เขาช้างเผือก",
+facilities: "ลานกางเต็นท์วิว 360 องศา, บ้านพักทาร์ซาน (บ้านต้นไม้)",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติทองผาภูมิ"
+},
+{
+id: "np-w05", code: "TH-NP-W05", name: "อุทยานแห่งชาติไทรโยค", province: "กาญจนบุรี", region: "ตะวันตก",
+hours: "07:00 - 17:00 น.", closedNote: "เปิดตลอดปี", phone: "034-516-163",
+season: "ก.ย. - ก.พ. (ล่องแพชมน้ำตกไทรโยคใหญ่)",
+highlights: "น้ำตกไทรโยคใหญ่ (ไหลลงแม่น้ำแควน้อย), สะพานแขวนไทรโยค",
+facilities: "ลานกางเต็นท์, แพพักริมน้ำ, บ้านพัก, ร้านอาหาร",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติไทรโยค"
+},
+{
+id: "np-w06", code: "TH-NP-W06", name: "อุทยานแห่งชาติกุยบุรี", province: "ประจวบคีรีขันธ์", region: "ตะวันตก",
+hours: "14:00 - 18:00 น. (รอบรถชมสัตว์ป่า)", closedNote: "เปิดตลอดปี", phone: "032-510-453",
+season: "พ.ย. - เม.ย. (โอกาสพบช้างป่าและกระทิงสูงมาก)",
+highlights: "ซาฟารีเมืองไทย ชมช้างป่าและกระทิงในธรรมชาติ",
+facilities: "จุดบริการรถกระบะนำชมสัตว์ป่า, ลานกางเต็นท์, ร้านค้าสวัสดิการ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติกุยบุรี"
+},
+// ==================== ภาคใต้ (6 แห่ง) ====================
+{
+id: "np-s01", code: "TH-NP-S01", name: "อุทยานแห่งชาติหมู่เกาะสิมิลัน", province: "พังงา", region: "ใต้",
+hours: "08:00 - 16:30 น. (ไปเช้า-เย็นกลับ)", closedNote: "ปิดฟื้นฟูประจำปี 16 พ.ค. - 14 ต.ค.", phone: "076-453-272",
+season: "พ.ย. - เม.ย. (คลื่นลมสงบ น้ำทะเลใสระดับโลก)",
+highlights: "หินเรือใบ เกาะแปด, จุดดำน้ำตื้น-น้ำลึก, หาดทรายขาวละเอียด",
+facilities: "ศูนย์บริการนักท่องเที่ยว, เรือนำเที่ยว (งดค้างแรมบนเกาะ)",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติหมู่เกาะสิมิลัน"
+},
+{
+id: "np-s02", code: "TH-NP-S02", name: "อุทยานแห่งชาติเขาสก", province: "สุราษฎร์ธานี", region: "ใต้",
+hours: "07:00 - 17:00 น.", closedNote: "เปิดตลอดปี (บางถ้ำปิดช่วงฤดูฝน)", phone: "077-395-139",
+season: "ธ.ค. - เม.ย. (อากาศแจ่มใส เหมาะล่องเรือเขื่อนเชี่ยวหลาน)",
+highlights: "กุ้ยหลินเมืองไทย (เขื่อนรัชชประภา), แพพักกลางน้ำ, ดอกบัวผุด",
+facilities: "แพพักอุทยานฯ, บ้านพัก, เรือหางยาวนำเที่ยว",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติเขาสก"
+},
+{
+id: "np-s03", code: "TH-NP-S03", name: "อุทยานแห่งชาติหมู่เกาะสุรินทร์", province: "พังงา", region: "ใต้",
+hours: "08:00 - 16:30 น.", closedNote: "ปิดฟื้นฟูประจำปี 16 พ.ค. - 14 ต.ค.", phone: "076-472-145",
+season: "พ.ย. - เม.ย. (แนวปะการังน้ำตื้นสมบูรณ์ที่สุดแห่งหนึ่งในไทย)",
+highlights: "อ่าวช่องขาด, อ่าวไม้งาม, หมู่บ้านชาวเลมอแกน, ดำน้ำตื้น",
+facilities: "เต็นท์อุทยานฯ ริมหาด, บ้านพัก, ร้านอาหารสวัสดิการบนเกาะ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติหมู่เกาะสุรินทร์"
+},
+{
+id: "np-s04", code: "TH-NP-S04", name: "อุทยานแห่งชาติหมู่เกาะอ่างทอง", province: "สุราษฎร์ธานี", region: "ใต้",
+hours: "08:00 - 17:00 น.", closedNote: "ปิดฟื้นฟูประจำปี 1 พ.ย. - 15 ธ.ค.", phone: "077-286-025",
+season: "ก.พ. - ก.ย. (ฝั่งอ่าวไทยคลื่นสงบ แดดสวย)",
+highlights: "จุดชมวิวผาจันทร์จรัส, ทะเลใน (เกาะแม่เกาะ), พายเรือคายัค",
+facilities: "ลานกางเต็นท์เกาะวัวตาหลับ, บ้านพัก, ร้านค้าสวัสดิการ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติหมู่เกาะอ่างทอง"
+},
+{
+id: "np-s05", code: "TH-NP-S05", name: "อุทยานแห่งชาติหาดนพรัตน์ธารา-หมู่เกาะพีพี", province: "กระบี่", region: "ใต้",
+hours: "08:00 - 16:30 น.", closedNote: "อ่าวมาหยา ปิดฟื้นฟู 1 ส.ค. - 30 ก.ย.", phone: "075-661-145",
+season: "พ.ย. - เม.ย. (ทะเลอันดามันน้ำใสสีมรกต)",
+highlights: "อ่าวมาหยา, ทะเลแหวก, เกาะปอดะ, อ่าวปิเละ",
+facilities: "ศูนย์บริการนักท่องเที่ยวหาดนพรัตน์ธารา, เรือนำเที่ยว",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติหาดนพรัตน์ธารา-หมู่เกาะพีพี"
+},
+{
+id: "np-s06", code: "TH-NP-S06", name: "อุทยานแห่งชาติตะรุเตา", province: "สตูล", region: "ใต้",
+hours: "08:00 - 17:00 น.", closedNote: "ปิดฟื้นฟูบางโซน 16 พ.ค. - 14 ต.ค. (เกาะหลีเป๊ะเที่ยวได้ทั้งปี)", phone: "074-783-597",
+season: "พ.ย. - เม.ย. (ทะเลสวย น้ำใสมาก)",
+highlights: "เกาะหินงาม, ร่องน้ำจาบัง (ปะการังเจ
+็ดสี), ผาชะโด, อ่าวพันเตมะละกา",
+facilities: "ลานกางเต็นท์, บ้านพักเกาะตะรุเตา/เกาะอาดัง, ร้านอาหารสวัสดิการ",
+image: "unsplash.com",
+mapQuery: "อุทยานแห่งชาติตะรุเตา"
+}
+];
+// ==================== PWA & OFFLINE SETUP ====================
+let deferredPrompt = null;
+// สร้าง Web App Manifest แบบ Dynamic ฝังในไฟล์เดียว
+function setupPWAManifest() {
+const iconSvg = <svg xmlns="http://w3.org" viewBox="0 0 512 512"> <rect width="512" height="512" rx="110" fill="#1b4332"/> <circle cx="256" cy="256" r="190" fill="none" stroke="#d4a373" stroke-width="16"/> <path d="M256 110 L140 310 H210 L165 400 H347 L302 310 H372 Z" fill="#faedcd"/> </svg>;
+const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+const manifest = {
+name: "สมุดบันทึกอุทยานแห่งชาติไทย",
+short_name: "พาสปอร์ตอุทยาน",
+description: "สมุดสะสมตราประทับอุทยานแห่งชาติในประเทศไทย ใช้งานออฟไลน์ได้ 100%",
+start_url: location.href,
+display: "standalone",
+background_color: "#1b4332",
+theme_color: "#1b4332",
+icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+};
+const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+const manifestLink = document.createElement('link');
+manifestLink.rel = 'manifest';
+manifestLink.href = URL.createObjectURL(manifestBlob);
+document.head.appendChild(manifestLink);
+// Apple Touch Icon
+const appleIcon = document.createElement('link');
+appleIcon.rel = 'apple-touch-icon';
+appleIcon.href = iconUrl;
+document.head.appendChild(appleIcon);
+}
+// ลงทะเบียน Service Worker สำหรับแคชไฟล์ไว้ใช้งาน Offline 100%
+function registerOfflineServiceWorker() {
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+const swCode = const CACHE_NAME = 'th-park-passport-offline-v1'; self.addEventListener('install', event => { self.skipWaiting(); event.waitUntil( caches.open(CACHE_NAME).then(cache => { return cache.addAll([ self.location.href, 'https://tailwindcss.com' ]).catch(() => {}); }) ); }); self.addEventListener('activate', event => { event.waitUntil(self.clients.claim()); }); self.addEventListener('fetch', event => { event.respondWith( caches.match(event.request).then(cached => { const fetchPromise = fetch(event.request).then(networkRes => { if (networkRes && networkRes.status === 200) { const clone = networkRes.clone(); caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone)); } return networkRes; }).catch(() => cached); return cached || fetchPromise; }) ); });;
+const swBlob = new Blob([swCode], { type: 'application/javascript' });
+const swUrl = URL.createObjectURL(swBlob);
+navigator.serviceWorker.register(swUrl).catch(() => {});
+}
+}
+window.addEventListener('beforeinstallprompt', (e) => {
+e.preventDefault();
+deferredPrompt = e;
+document.getElementById('installBtn').classList.remove('hidden');
+});
+async function installPWA() {
+if (!deferredPrompt) return;
+deferredPrompt.prompt();
+await deferredPrompt.userChoice;
+deferredPrompt = null;
+document.getElementById('installBtn').classList.add('hidden');
+}
+function updateNetworkStatus() {
+const badge = document.getElementById('offlineBadge');
+if (!navigator.onLine) {
+badge.classList.remove('hidden');
+} else {
+badge.classList.add('hidden');
+}
+}
+window.addEventListener('online', updateNetworkStatus);
+window.addEventListener('offline', updateNetworkStatus);
+// ==================== APP LOGIC ====================
+let currentRegion = 'ทั้งหมด';
+let selectedParkId = null;
+let userRecords = JSON.parse(localStorage.getItem('th_park_passport_v1') || '{}');
+function saveToStorage() {
+localStorage.setItem('th_park_passport_v1', JSON.stringify(userRecords));
+updateStats();
+const indicator = document.getElementById('saveIndicator');
+indicator.style.opacity = '1';
+setTimeout(() => indicator.style.opacity = '0', 1500);
+}
+function updateStats() {
+const total = parksData.length;
+const visited = Object.values(userRecords).filter(r => r.visited).length;
+const percent = total > 0 ? Math.round((visited / total) * 100) : 0;
+document.getElementById('visitedCount').textContent = visited;
+document.getElementById('totalCount').textContent = total;
+document.getElementById('percentCount').textContent = ${percent}%;
+document.getElementById('progressBar').style.width = ${percent}%;
+const regions = ['เหนือ', 'อีสาน', 'กลาง', 'ตะวันออก', 'ตะวันตก', 'ใต้'];
+const regionStatsEl = document.getElementById('regionStats');
+regionStatsEl.innerHTML = regions.map(reg => {
+const regParks = parksData.filter(p => p.region === reg);
+const regVisited = regParks.filter(p => userRecords[p.id]?.visited).length;
+return <div class="bg-[#f5efe2] border border-[#dfd3bc] rounded-lg p-2"> <div class="font-semibold text-[#3d2c1e]">ภาค${reg}</div> <div class="text-[#2d6a4f] font-bold mt-0.5">${regVisited}/${regParks.length}</div> </div>;
+}).join('');
+}
+function setRegion(region) {
+currentRegion = region;
+document.querySelectorAll('.region-btn').forEach(btn => {
+if (btn.textContent.includes(region) || (region === 'ทั้งหมด' && btn.textContent.includes('ทั้งหมด'))) {
+btn.className = 'region-btn active px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-[#1b4332] text-white shadow-sm';
+} else {
+btn.className = 'region-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-[#fcf8ef] text-[#3d2c1e] border border-[#c2b293]';
+}
+});
+renderParks();
+}
+function renderParks() {
+const query = document.getElementById('searchInput').value.toLowerCase().trim();
+const status = document.getElementById('statusFilter').value;
+const grid = document.getElementById('parksGrid');
+const filtered = parksData.filter(park => {
+const isVisited = !!userRecords[park.id]?.visited;
+if (currentRegion !== 'ทั้งหมด' && park.region !== currentRegion) return false;
+if (status === 'visited' && !isVisited) return false;
+if (status === 'unvisited' && isVisited) return false;
+if (query && !(
+park.name.toLowerCase().includes(query) ||
+park.province.toLowerCase().includes(query) ||
+park.highlights.toLowerCase().includes(query)
+)) return false;
+return true;
+});
+if (filtered.length === 0) {
+grid.innerHTML = <div class="col-span-full text-center py-12 passport-page rounded-2xl text-[#6c584c]">ไม่พบอุทยานแห่งชาติที่ตรงกับเงื่อนไขการค้นหา</div>;
+return;
+}
+grid.innerHTML = filtered.map(park => {
+const record = userRecords[park.id];
+const isVisited = !!record?.visited;
+return <div onclick="openModal('\${park.id}')" class="passport-page rounded-2xl overflow-hidden border-2 \${isVisited ? 'border-[#2d6a4f]' : 'border-[#c2b293]'} hover:shadow-xl transition cursor-pointer flex flex-col justify-between group relative"> \${isVisited ?
+
+VISITED
+${formatThaiDateShort(record.date)}
+
+` : ''}
+ภาค${park.region}
+
+${park.name}
+
+📍 จ.${park.province}
+🕒 ${park.hours}
+📞 ${park.phone}
+
+
+${isVisited ? '✅ ประทับตราแล้ว' : '📖 เปิดหน้าสมุด'}
+
+ดูรายละเอียด →
+
+
+`;
+}).join('');
+}
+function openModal(parkId) {
+selectedParkId = parkId;
+const park = parksData.find(p => p.id === parkId);
+if (!park) return;
+document.getElementById('modalRegionBadge').textContent = ภาค${park.region};
+document.getElementById('modalCode').textContent = park.code;
+document.getElementById('modalTitle').textContent = park.name;
+document.getElementById('modalProvince').textContent = จังหวัด${park.province};
+document.getElementById('modalImage').src = park.image;
+document.getElementById('modalSeasonBadge').textContent = 🌤️ ฤดูแนะนำ: ${park.season};
+document.getElementById('modalHours').textContent = park.hours;
+document.getElementById('modalClosedNote').textContent = park.closedNote ? * ${park.closedNote} : '';
+document.getElementById('modalHighlights').textContent = park.highlights;
+document.getElementById('modalFacilities').textContent = park.facilities;
+document.getElementById('modalPhoneBtn').href = tel:${park.phone.replace(/[^0-9]/g, '')};
+document.getElementById('modalPhoneText').textContent = park.phone;
+document.getElementById('modalMapBtn').href = https://google.com{encodeURIComponent(park.mapQuery)};
+document.getElementById('stampParkName').textContent = park.name.replace('อุทยานแห่งชาติ', 'อช.');
+refreshModalUserState();
+const modal = document.getElementById('passportModal');
+modal.classList.remove('hidden');
+modal.classList.add('flex');
+}
+function closeModal() {
+const modal = document.getElementById('passportModal');
+modal.classList.add('hidden');
+modal.classList.remove('flex');
+renderParks();
+}
+function refreshModalUserState() {
+const record = userRecords[selectedParkId] || {};
+const unstampedBox = document.getElementById('unstampedBox');
+const stampedBox = document.getElementById('stampedBox');
+const stampVisual = document.getElementById('stampVisual');
+if (record.visited) {
+unstampedBox.classList.add('hidden');
+stampedBox.classList.remove('hidden');
+document.getElementById('visitDateInput').value = record.date || new Date().toISOString().split('T')[0];
+document.getElementById('stampDateDisplay').textContent = formatThaiDate(record.date);
+if (record.stampColor === 'blue') {
+stampVisual.classList.add('rubber-stamp-blue');
+} else {
+stampVisual.classList.remove('rubber-stamp-blue');
+}
+} else {
+unstampedBox.classList.remove('hidden');
+stampedBox.classList.add('hidden');
+}
+document.getElementById('visitNoteInput').value = record.note || '';
+if (record.photo) {
+document.getElementById('userPhotoPreview').src = record.photo;
+document.getElementById('userPhotoContainer').classList.remove('hidden');
+document.getElementById('userPhotoPlaceholder').classList.add('hidden');
+} else {
+document.getElementById('userPhotoContainer').classList.add('hidden');
+document.getElementById('userPhotoPlaceholder').classList.remove('hidden');
+}
+}
+function stampPark() {
+const today = new Date().toISOString().split('T')[0];
+userRecords[selectedParkId] = {
+...(userRecords[selectedParkId] || {}),
+visited: true,
+date: today,
+stampColor: 'red'
+};
+saveToStorage();
+refreshModalUserState();
+}
+function unstampPark() {
+if (!confirm('ต้องการลบตราประทับของอุทยานแห่งนี้ใช่หรือไม่?')) return;
+if (userRecords[selectedParkId]) {
+userRecords[selectedParkId].visited = false;
+}
+saveToStorage();
+refreshModalUserState();
+}
+function toggleStampColor() {
+const rec = userRecords[selectedParkId];
+if (!rec) return;
+rec.stampColor = rec.stampColor === 'blue' ? 'red' : 'blue';
+saveToStorage();
+refreshModalUserState();
+}
+function updateVisitDetails() {
+const dateVal = document.getElementById('visitDateInput').value;
+const noteVal = document.getElementById('visitNoteInput').value;
+userRecords[selectedParkId] = {
+...(userRecords[selectedParkId] || {}),
+date: dateVal || new Date().toISOString().split('T')[0],
+note: noteVal
+};
+saveToStorage();
+if (userRecords[selectedParkId].visited) {
+document.getElementById('stampDateDisplay').textContent = formatThaiDate(dateVal);
+}
+}
+function handlePhotoUpload(event) {
+const file = event.target.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = function(e) {
+const img = new Image();
+img.onload = function() {
+const canvas = document.createElement('canvas');
+const MAX_WIDTH = 600;
+const scale = MAX_WIDTH / img.width;
+canvas.width = MAX_WIDTH;
+canvas.height = img.height * scale;
+const ctx = canvas.getContext('2d');
+ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+userRecords[selectedParkId] = {
+...(userRecords[selectedParkId] || {}),
+photo: compressedDataUrl
+};
+saveToStorage();
+refreshModalUserState();
+};
+img.src = e.target.result;
+};
+reader.readAsDataURL(file);
+}
+function removeUserPhoto() {
+if (userRecords[selectedParkId]) {
+delete userRecords[selectedParkId].photo;
+saveToStorage();
+refreshModalUserState();
+}
+}
+function formatThaiDate(dateStr) {
+if (!dateStr) return '';
+const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const [y, m, d] = dateStr.split('-');
+return ${parseInt(d)} ${months[parseInt(m) - 1]} ${parseInt(y) + 543};
+}
+function formatThaiDateShort(dateStr) {
+if (!dateStr) return '';
+const [y, m, d] = dateStr.split('-');
+return ${d}/${m}/${(parseInt(y) + 543).toString().slice(-2)};
+}
+function exportData() {
+const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(userRecords));
+const downloadAnchor = document.createElement('a');
+downloadAnchor.setAttribute("href", dataStr);
+downloadAnchor.setAttribute("download", thai-park-passport-backup-${new Date().toISOString().split('T')[0]}.json);
+document.body.appendChild(downloadAnchor);
+downloadAnchor.click();
+downloadAnchor.remove();
+}
+function importData(event) {
+const file = event.target.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = function(e) {
+try {
+const imported = JSON.parse(e.target.result);
+userRecords = { ...userRecords, ...imported };
+saveToStorage();
+renderParks();
+alert('นำเข้าข้อมูลตราประทับสำเร็จ!');
+} catch (err) {
+alert('ไฟล์ข้อมูลไม่ถูกต้อง');
+}
+};
+reader.readAsText(file);
+}
+// เริ่มต้นระบบ
+setupPWAManifest();
+registerOfflineServiceWorker();
+updateNetworkStatus();
+updateStats();
+renderParks();
